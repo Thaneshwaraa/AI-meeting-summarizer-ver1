@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Meeting Summarizer</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 720px; margin: 2rem auto; padding: 0 1rem; color: #222; }
+  h1 { font-size: 1.5rem; }
+  form { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; }
+  button { padding: .5rem 1rem; border: 0; border-radius: 6px; background: #2563eb; color: #fff; cursor: pointer; }
+  button:disabled { opacity: .6; cursor: wait; }
+  #error { color: #b91c1c; margin-top: 1rem; }
+  section { margin-top: 1.5rem; }
+  h2 { font-size: 1.1rem; margin-bottom: .25rem; }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { border: 1px solid #ddd; padding: .4rem .6rem; text-align: left; }
+</style>
+</head>
+<body>
+<h1>Meeting Summarizer</h1>
+<form id="form">
+  <input type="file" id="file" accept=".txt" required>
+  <button id="btn" type="submit">Summarize</button>
+</form>
+<div id="error"></div>
+<div id="result" hidden>
+  <section><h2>Summary</h2><p id="summary"></p></section>
+  <section><h2>Key points</h2><ul id="points"></ul></section>
+  <section><h2>Decisions</h2><ul id="decisions"></ul></section>
+  <section><h2>Action items</h2>
+    <table><thead><tr><th>Task</th><th>Assigned to</th><th>Deadline</th></tr></thead><tbody id="actions"></tbody></table>
+  </section>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+
+function fill(list, items) {
+  list.replaceChildren(...items.map(t => Object.assign(document.createElement("li"), { textContent: t })));
+}
+
+$("form").addEventListener("submit", async e => {
+  e.preventDefault();
+  $("error").textContent = "";
+  $("result").hidden = true;
+  $("btn").disabled = true;
+  $("btn").textContent = "Working...";
+  try {
+    const body = new FormData();
+    body.append("file", $("file").files[0]);
+    const res = await fetch("/summarize", { method: "POST", body });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || "Request failed");
+
+    $("summary").textContent = data.summary;
+    fill($("points"), data.key_points);
+    fill($("decisions"), data.decisions);
+    $("actions").replaceChildren(...data.action_items.map(a => {
+      const tr = document.createElement("tr");
+      [a.task, a.assigned_to, a.deadline].forEach(v => {
+        tr.appendChild(Object.assign(document.createElement("td"), { textContent: v }));
+      });
+      return tr;
+    }));
+    $("result").hidden = false;
+  } catch (err) {
+    $("error").textContent = err.message;
+  } finally {
+    $("btn").disabled = false;
+    $("btn").textContent = "Summarize";
+  }
+});
+</script>
+</body>
+</html>

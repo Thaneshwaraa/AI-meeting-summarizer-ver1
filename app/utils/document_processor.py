@@ -1,0 +1,6 @@
+from fastapi import UploadFile
+
+
+async def extract_text(file: UploadFile) -> str:
+    content = await file.read()
+    return content.decode("utf-8")
